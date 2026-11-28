@@ -39,7 +39,13 @@ section h2.sec{margin:0 0 10px;font-family:var(--display);font-weight:600;font-s
 .card{background:var(--panel);padding:18px 16px 12px}
 .legend{display:flex;gap:16px;font-size:13px;color:var(--mist);margin-bottom:10px}
 .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
-.chart{overflow-x:auto}
+.chart{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px}
+.ytitle{grid-column:1 / -1;font-size:12px;color:var(--mist);margin-bottom:8px}
+.yaxis{position:relative;height:180px;min-width:22px;font-size:11px;color:var(--mist);font-variant-numeric:tabular-nums}
+.yaxis span{position:absolute;right:0;transform:translateY(50%);line-height:1}
+.plot{position:relative;min-width:0}
+.grid{position:absolute;left:0;right:0;top:0;height:180px;pointer-events:none}
+.grid i{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}
 .bars{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:2px;align-items:end;height:180px;border-bottom:1px solid var(--line);position:relative}
 .bar{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center}
 .bar .p{width:100%;background:var(--salmon);min-height:0}
@@ -79,7 +85,7 @@ section h2.sec{margin:0 0 10px;font-family:var(--display);font-weight:600;font-s
     <h2 class="sec">Last 30 days</h2>
     <div class="card">
       <div class="legend"><span><i style="background:var(--salmon)"></i>Games started</span><span><i style="background:var(--teal)"></i>Different players</span></div>
-      <div class="chart"><div class="bars" id="bars"></div><div class="dates" id="dates"></div></div>
+      <div class="chart"><div class="ytitle" id="ytitle">Number per day</div><div class="yaxis" id="yaxis" aria-hidden="true"></div><div class="plot"><div class="grid" id="grid"></div><div class="bars" id="bars"></div><div class="dates" id="dates"></div></div></div>
     </div>
   </section>
 
@@ -109,7 +115,13 @@ async function load(){
 }
 function render(d){
   document.querySelectorAll('[data-k]').forEach(el=>{el.textContent=fmt(d[el.dataset.k])});
-  const days=d.daily||[], max=Math.max(1,...days.map(x=>x.plays));
+  const days=d.daily||[], top=Math.max(1,...days.map(x=>x.plays));
+  // round the axis up to a tidy number and pick 3-5 evenly spaced ticks
+  const step=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000].find(st=>top/st<=4)||Math.ceil(top/4);
+  const max=Math.ceil(top/step)*step, ticks=[];
+  for(let v=0;v<=max;v+=step)ticks.push(v);
+  $('yaxis').innerHTML=ticks.map(v=>`<span style="bottom:${v/max*100}%">${fmt(v)}</span>`).join('');
+  $('grid').innerHTML=ticks.filter(v=>v>0).map(v=>`<i style="bottom:${v/max*100}%"></i>`).join('');
   $('bars').innerHTML=days.map(x=>{
     const label=new Date(x.day+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'});
     return `<div class="bar" title="${label}: ${x.plays} games, ${x.players} players"><div class="p" style="height:${x.plays/max*100}%"></div><div class="u" style="height:${x.players/max*100}%"></div></div>`;
