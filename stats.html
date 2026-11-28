@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Quick Play Stats</title>
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<style>
+@font-face{font-family:'Chakra Petch';font-weight:600;font-display:swap;src:url(fonts/chakra-petch-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(fonts/chakra-petch-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-weight:400;font-display:swap;src:url(fonts/outfit-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-weight:500;font-display:swap;src:url(fonts/outfit-latin-500-normal.woff2) format('woff2')}
+/* Layout: one column; four period tiles, then a 30-day bar chart, then how far runs get */
+:root{
+  --abyss:#051b27; --panel:#0c2b3b; --foam:#e9f5f2; --mist:#9fc3cc; --salmon:#ff8a5b; --teal:#3aa7b6;
+  --line:rgba(233,245,242,.12);
+  --display:'Chakra Petch','Trebuchet MS',system-ui,sans-serif; --body:'Outfit',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--abyss);color:var(--foam);font-family:var(--body);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:880px;margin:0 auto;padding-block:32px 48px;display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(26px,6vw,36px);line-height:1.1}
+.sub{margin:4px 0 0;color:var(--mist)}
+button{min-height:44px;padding:0 18px;border:1px solid var(--line);background:transparent;color:var(--foam);font-family:var(--display);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:13px;cursor:pointer}
+button:hover{background:rgba(233,245,242,.06)}
+button:focus-visible{outline:2px solid var(--salmon);outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.tile h2{margin:0;font-family:var(--display);font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--mist)}
+.nums{display:flex;gap:18px;flex-wrap:wrap}
+.num strong{display:block;font-family:var(--display);font-weight:700;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.num span{font-size:13px;color:var(--mist)}
+.num.plays strong{color:var(--salmon)}
+section h2.sec{margin:0 0 10px;font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--mist)}
+.card{background:var(--panel);padding:18px 16px 12px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mist);margin-bottom:10px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.chart{overflow-x:auto}
+.bars{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:2px;align-items:end;height:180px;border-bottom:1px solid var(--line);position:relative}
+.bar{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.bar .p{width:100%;background:var(--salmon);min-height:0}
+.bar .u{position:absolute;left:25%;right:25%;background:var(--teal);bottom:0}
+.bar:hover .p{filter:brightness(1.15)}
+.dates{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:2px;font-size:11px;color:var(--mist);margin-top:6px;font-variant-numeric:tabular-nums}
+.dates span{text-align:center;white-space:nowrap;overflow:visible}
+.reach{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.reach li{display:grid;grid-template-columns:140px minmax(0,1fr) 48px;align-items:center;gap:10px;font-size:14px}
+.reach .track{height:14px;background:rgba(233,245,242,.06)}
+.reach .fill{height:100%;background:var(--teal)}
+.reach li.pod .fill{background:var(--salmon)}
+.reach b{font-family:var(--display);text-align:right;font-variant-numeric:tabular-nums}
+.note{color:var(--mist);font-size:14px;max-width:70ch;margin:0}
+.msg{color:var(--mist)}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.reach li{grid-template-columns:96px minmax(0,1fr) 40px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Quick In The Ocean · play stats</h1>
+      <p class="sub" id="updated">Loading…</p>
+    </div>
+    <button type="button" id="refresh">Refresh</button>
+  </header>
+
+  <div class="tiles" id="tiles">
+    <div class="tile"><h2>Today</h2><div class="nums"><div class="num plays"><strong data-k="plays_today">–</strong><span>games</span></div><div class="num"><strong data-k="players_today">–</strong><span>players</span></div></div></div>
+    <div class="tile"><h2>Last 7 days</h2><div class="nums"><div class="num plays"><strong data-k="plays_7d">–</strong><span>games</span></div><div class="num"><strong data-k="players_7d">–</strong><span>players</span></div></div></div>
+    <div class="tile"><h2>Last 30 days</h2><div class="nums"><div class="num plays"><strong data-k="plays_30d">–</strong><span>games</span></div><div class="num"><strong data-k="players_30d">–</strong><span>players</span></div></div></div>
+    <div class="tile"><h2>All time</h2><div class="nums"><div class="num plays"><strong data-k="plays_all">–</strong><span>games</span></div><div class="num"><strong data-k="players_all">–</strong><span>players</span></div></div></div>
+  </div>
+
+  <section>
+    <h2 class="sec">Last 30 days</h2>
+    <div class="card">
+      <div class="legend"><span><i style="background:var(--salmon)"></i>Games started</span><span><i style="background:var(--teal)"></i>Different players</span></div>
+      <div class="chart"><div class="bars" id="bars"></div><div class="dates" id="dates"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">How far games get</h2>
+    <div class="card"><ul class="reach" id="reach"><li class="msg">Loading…</li></ul></div>
+  </section>
+
+  <p class="note">A game counts each time someone taps Start swimming, picks a strait or retries. Players are counted by device: each browser keeps a random ID with no name attached, so one person on two devices counts twice, and clearing browser data counts as a new player.</p>
+</main>
+<script>
+const API='https://hxbzkxqpbunngortvkil.supabase.co/rest/v1/rpc/quick_stats';
+const KEY='sb_publishable_1xJefS4s4udEx5josK83JA_ZfQXpjWR';
+const STRAITS=['Haro Strait','Boundary Pass','Active Pass','Johnstone Strait','Juan de Fuca'];
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n||0).toLocaleString();
+async function load(){
+  $('updated').textContent='Loading…';
+  try{
+    const r=await fetch(API,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Vancouver'}),cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    render(await r.json());
+    $('updated').textContent='Updated '+new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+  }catch(e){
+    $('updated').textContent='Couldn’t load the stats. Check your internet connection, and that the play-tracking setup in Supabase was run.';
+  }
+}
+function render(d){
+  document.querySelectorAll('[data-k]').forEach(el=>{el.textContent=fmt(d[el.dataset.k])});
+  const days=d.daily||[], max=Math.max(1,...days.map(x=>x.plays));
+  $('bars').innerHTML=days.map(x=>{
+    const label=new Date(x.day+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'});
+    return `<div class="bar" title="${label}: ${x.plays} games, ${x.players} players"><div class="p" style="height:${x.plays/max*100}%"></div><div class="u" style="height:${x.players/max*100}%"></div></div>`;
+  }).join('');
+  $('dates').innerHTML=days.map((x,i)=>`<span>${i%5===0||i===days.length-1?new Date(x.day+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'}):''}</span>`).join('');
+  const reach=d.reached||{}, total=Object.values(reach).reduce((a,b)=>a+b,0)+(d.pod_finds||0);
+  const rows=STRAITS.map((n,i)=>({label:`Out in ${n}`,v:reach[i+1]||0})).concat([{label:'Found the pod',v:d.pod_finds||0,pod:true}]);
+  const rmax=Math.max(1,...rows.map(r=>r.v));
+  $('reach').innerHTML=total?rows.map(r=>`<li class="${r.pod?'pod':''}"><span>${r.label}</span><div class="track"><div class="fill" style="width:${r.v/rmax*100}%"></div></div><b>${fmt(r.v)}</b></li>`).join('')
+    :'<li class="msg">No finished games yet.</li>';
+}
+$('refresh').addEventListener('click',load);
+load();
+</script>
+</body>
+</html>

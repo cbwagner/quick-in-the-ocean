@@ -353,9 +353,9 @@ function levelClear(){
   state='clear'; showClear(bonus);
 }
 function saveBest(){newBest=score>best; if(newBest){best=score;store.set('orca-best',String(best))}}
-function gameOver(){state='over'; saveBest(); setTimeout(sfx.over,250); showOver();}
+function gameOver(){state='over'; saveBest(); track('end',{strait:lvl+1,score,found_pod:false}); setTimeout(sfx.over,250); showOver();}
 function finish(){
-  state='win'; saveBest();
+  state='win'; saveBest(); track('end',{strait:5,score,found_pod:true});
   if(H>W*1.3){const dy=(SURF+(H-SURF-FLOOR)*.17)-orca.ty; orca.ty+=dy; pod.forEach(p=>p.ty=Math.max(SURF+45,p.ty+dy))}
   showWin();
 }
@@ -635,6 +635,16 @@ async function lbSubmit(row){
 function lbProbe(){
   lbFetch('all').then(rows=>{lbOK=true;lbTop=rows;document.querySelectorAll('[data-lb]').forEach(e=>e.hidden=false)}).catch(()=>{lbOK=false});
 }
+/* anonymous play counts: a random id kept on this device, no names */
+const PLAYS=LB.url.replace(/scores$/,'plays');
+let playerId=store.get('orca-player');
+if(!/^[0-9a-f-]{36}$/.test(playerId||'')){
+  playerId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
+  store.set('orca-player',playerId);
+}
+function track(event,extra){
+  try{fetch(PLAYS,{method:'POST',keepalive:true,headers:{apikey:LB.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(Object.assign({player:playerId,event},extra))}).catch(()=>{})}catch(e){}
+}
 const qualifies=s=>s>0&&(lbTop.length<10||s>lbTop[lbTop.length-1].score);
 function lbOffer(){
   lbSent=false;
@@ -711,12 +721,12 @@ function wake(){try{navigator.wakeLock&&navigator.wakeLock.request('screen').the
 $('overlay').addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');if(!a)return; audio(); sfx.tap();
   switch(a.dataset.act){
-    case'start':score=0;lives=3;wake();startLevel(0);break;
-    case'pick':score=0;lives=3;wake();startLevel(+a.dataset.l);break;
+    case'start':score=0;lives=3;wake();startLevel(0);track('start',{strait:1});break;
+    case'pick':score=0;lives=3;wake();startLevel(+a.dataset.l);track('start',{strait:lvl+1});break;
     case'go':orcaCall('pulse');state='play';hide();break;
     case'resume':state='play';hide();break;
     case'next':startLevel(lvl+1);break;
-    case'retry':score=levelStartScore;lives=3;startLevel(lvl);break;
+    case'retry':score=levelStartScore;lives=3;startLevel(lvl);track('start',{strait:lvl+1});break;
     case'menu':showMenu();break;
     case'credits':showCredits();break;
     case'board':showBoard('day','menu');break;

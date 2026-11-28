@@ -1,6 +1,6 @@
 // Quick In The Ocean: offline support.
 // Bump VERSION whenever you upload changed files so phones pick up the update.
-const VERSION = 'quick-v6';
+const VERSION = 'quick-v7';
 const FILES = [
   './',
   './index.html',
@@ -35,8 +35,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode === 'navigate') {
     e.respondWith(
       fetch(e.request)
-        .then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)); return r; })
-        .catch(() => caches.match('./index.html'))
+        .then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r; })
+        .catch(() => caches.match(e.request).then((hit) => hit || caches.match('./index.html')))
     );
     return;
   }
